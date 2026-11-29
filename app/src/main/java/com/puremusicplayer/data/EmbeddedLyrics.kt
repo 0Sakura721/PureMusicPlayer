@@ -134,7 +134,7 @@ object EmbeddedLyrics {
         val id3 = ByteArray(10)
         if (!readFully(dis, id3) || !eq(id3, 'I', 'D', '3')) return null
         val major = id3[3].toInt() and 0xFF
-        val flags = id3[4].toInt() and 0xFF
+        val flags = id3[5].toInt() and 0xFF
         var remaining = syncsafe(id3, 6)
 
         // ID3v2.3 size excludes its own four-byte field; ID3v2.4 size includes it.
