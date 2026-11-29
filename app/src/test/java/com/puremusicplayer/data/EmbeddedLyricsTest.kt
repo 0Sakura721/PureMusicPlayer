@@ -9,6 +9,18 @@ import org.junit.Test
 class EmbeddedLyricsTest {
 
     @Test
+    fun readsLyricsWithoutExtendedHeader() {
+        val frame = usltFrame(3)
+        val header = "ID3".toByteArray(StandardCharsets.ISO_8859_1) +
+            byteArrayOf(3, 0, 0) +
+            syncSafe(frame.size)
+        assertEquals(
+            "lyrics",
+            EmbeddedLyrics.readMp3Lyrics(ByteArrayInputStream(header + frame))
+        )
+    }
+
+    @Test
     fun readsLyricsAfterId3v23ExtendedHeader() {
         assertEquals("lyrics", parseTag(3, id3v23ExtendedHeader(6)))
     }
