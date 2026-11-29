@@ -1,7 +1,6 @@
 package com.puremusicplayer.data
 
 import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
 import java.nio.charset.StandardCharsets
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -17,6 +16,11 @@ class EmbeddedLyricsTest {
     @Test
     fun readsLyricsAfterId3v24ExtendedHeader() {
         assertEquals("lyrics", parseTag(4, id3v24ExtendedHeader(6)))
+    }
+
+    @Test
+    fun readsLyricsAfterId3v23ExtendedHeaderWithCrc() {
+        assertEquals("lyrics", parseTag(3, id3v23ExtendedHeader(10)))
     }
 
     @Test
@@ -53,6 +57,7 @@ class EmbeddedLyricsTest {
     private fun id3v23ExtendedHeader(size: Int): ByteArray {
         require(size == 6 || size == 10)
         val payload = ByteArray(size)
+        if (size == 10) payload[0] = 0x80.toByte() // CRC present
         return int32(size) + payload + usltFrame(3)
     }
 
