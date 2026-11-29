@@ -50,8 +50,8 @@ jobs:
               -noprompt
           fi
 
-      - name: Build APKs (debug + release)
-        run: ./gradlew assembleDebug assembleRelease --stacktrace
+      - name: Run unit tests and build APKs (debug + release)
+        run: ./gradlew testDebugUnitTest assembleDebug assembleRelease --stacktrace
 
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v7

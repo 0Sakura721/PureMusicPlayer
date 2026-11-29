@@ -129,21 +129,31 @@ object EmbeddedLyrics {
     }
 
     // ---------- MP3（ID3v2 USLT / ULT） ----------
-    private fun readMp3Lyrics(stream: InputStream): String? {
+    internal fun readMp3Lyrics(stream: InputStream): String? {
         val dis = DataInputStream(BufferedInputStream(stream))
         val id3 = ByteArray(10)
         if (!readFully(dis, id3) || !eq(id3, 'I', 'D', '3')) return null
         val major = id3[3].toInt() and 0xFF
-        val flags = id3[4].toInt() and 0xFF
+        val flags = id3[5].toInt() and 0xFF
         var remaining = syncsafe(id3, 6)
 
-        // 扩展头（ID3v2.3+）
+        // ID3v2.3 size excludes its own four-byte field; ID3v2.4 size includes it.
         if (major >= 3 && (flags and 0x40) != 0) {
             val eh = ByteArray(4)
             if (!readFully(dis, eh)) return null
-            val extSize = if (major >= 4) syncsafe(eh, 0) else readBE32(eh, 0)
-            skipFully(dis, extSize - 4)
-            remaining -= extSize
+            val extSize = if (major >= 4) {
+                syncsafe(eh, 0).toLong()
+            } else {
+                readBE32(eh, 0).toLong() and 0xFFFFFFFFL
+            }
+            val totalExtSize = if (major >= 4) extSize else extSize + 4L
+            if (extSize < 6L || totalExtSize > remaining.toLong()) return null
+
+            val bytesAfterSizeField = totalExtSize - 4L
+            if (bytesAfterSizeField > Int.MAX_VALUE ||
+                !StreamUtils.skipFully(dis, bytesAfterSizeField.toInt())
+            ) return null
+            remaining -= totalExtSize.toInt()
         }
 
         val idLen = if (major == 2) 3 else 4
@@ -169,7 +179,7 @@ object EmbeddedLyrics {
                 val lyrics = parseUslt(content)
                 if (lyrics != null) return lyrics
             } else {
-                skipFully(dis, frameSize)
+                if (!StreamUtils.skipFully(dis, frameSize)) return null
             }
             remaining -= frameSize
         }
@@ -333,20 +343,6 @@ object EmbeddedLyrics {
         return true
     }
 
-    private fun skipFully(dis: DataInputStream, n: Int) {
-        var remaining = n
-        while (remaining > 0) {
-            val s = dis.skip(remaining.toLong())
-            if (s <= 0) {
-                val b = ByteArray(minOf(8192, remaining))
-                if (dis.read(b) <= 0) break
-                remaining -= b.size
-            } else {
-                remaining -= s.toInt()
-            }
-        }
-    }
-
     private fun boundedRead(stream: InputStream, max: Int): ByteArray? {
         val bos = ByteArrayOutputStream()
         val buf = ByteArray(8192)
@@ -366,7 +362,7 @@ object EmbeddedLyrics {
         val dis = DataInputStream(BufferedInputStream(stream))
         val riff = ByteArray(4)
         if (!readFully(dis, riff) || !eq(riff, 'R', 'I', 'F', 'F')) return null
-        skipFully(dis, 4) // RIFF 大小
+        if (!StreamUtils.skipFully(dis, 4)) return null // RIFF 大小
         val wave = ByteArray(4)
         if (!readFully(dis, wave) || !eq(wave, 'W', 'A', 'V', 'E')) return null
 
@@ -390,7 +386,7 @@ object EmbeddedLyrics {
                 if (t.isNotBlank()) return t
                 if (size % 2 == 1) dis.read()
             } else {
-                skipFully(dis, size + (size % 2))
+                if (!StreamUtils.skipFully(dis, size + (size % 2))) return null
             }
         }
         return null
@@ -413,7 +409,7 @@ object EmbeddedLyrics {
                 if (t.isNotBlank()) return t
             } else {
                 val pad = subSize + (subSize % 2)
-                skipFully(dis, pad)
+                if (!StreamUtils.skipFully(dis, pad)) return null
                 left -= pad
             }
         }
