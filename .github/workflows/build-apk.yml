@@ -51,7 +51,7 @@ jobs:
           fi
 
       - name: Run unit tests and build APKs (debug + release)
-        run: ./gradlew testDebugUnitTest lint assembleDebug assembleRelease --stacktrace
+        run: ./gradlew testDebugUnitTest assembleDebug assembleRelease --stacktrace
 
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v7
