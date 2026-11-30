@@ -196,6 +196,7 @@ class PlayerService : android.app.Service() {
             PlayerManager.currentIndex = candidateIndex
             PlayerManager.currentSong.value = list[candidateIndex]
             PlayerManager.progress.value = 0
+            PlayerManager.duration.value = 0
             PlayerManager.lyrics.value = emptyList()
             PlayerManager.hasLyrics.value = false
             PlayerManager.saveQueue(this)
