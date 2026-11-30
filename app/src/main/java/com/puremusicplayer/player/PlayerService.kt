@@ -186,23 +186,43 @@ class PlayerService : android.app.Service() {
     private fun playAt(index: Int, start: Boolean) {
         val list = PlayerManager.playlist
         if (index !in list.indices) return
-        PlayerManager.currentIndex = index
-        PlayerManager.saveQueue(this)
-        prepared = false   // 即将重新准备，标记为未就绪
-        val song = list[index]
-        try {
-            mediaPlayer.reset()
-            val uri = song.contentUri()
-            mediaPlayer.setDataSource(applicationContext, uri)
-            mediaPlayer.prepareAsync()
-            PlayerManager.currentSong.value = song
+
+        // 文件可能已被删除、撤销授权或无法解码。逐首尝试，但每个索引最多一次，
+        // 避免坏曲目循环导致递归耗尽栈空间。
+        val attempted = BooleanArray(list.size)
+        var candidateIndex = index
+        while (candidateIndex >= 0) {
+            attempted[candidateIndex] = true
+            PlayerManager.currentIndex = candidateIndex
+            PlayerManager.currentSong.value = list[candidateIndex]
             PlayerManager.progress.value = 0
-            updateMediaSessionMetadata(song)
-            loadLyrics(song)
-        } catch (e: Exception) {
-            // 单曲读取失败：尝试跳到下一首
-            if (list.size > 1) playAt(step(true), true)
+            PlayerManager.lyrics.value = emptyList()
+            PlayerManager.hasLyrics.value = false
+            PlayerManager.saveQueue(this)
+            prepared = false
+
+            val song = list[candidateIndex]
+            try {
+                mediaPlayer.reset()
+                val uri = song.contentUri()
+                mediaPlayer.setDataSource(applicationContext, uri)
+                mediaPlayer.prepareAsync()
+                updateMediaSessionMetadata(song)
+                loadLyrics(song)
+                return
+            } catch (_: Exception) {
+                candidateIndex =
+                    PlaybackFallback.nextUntriedIndex(candidateIndex, attempted)
+            }
         }
+
+        // 所有曲目都无法打开：保持队列可供用户稍后重试，但停止播放并同步状态。
+        prepared = false
+        PlayerManager.isPlaying.value = false
+        PlayerManager.progress.value = 0
+        PlayerManager.saveQueue(this)
+        updatePlaybackState()
+        updateNotification()
     }
 
     private fun resume() {
