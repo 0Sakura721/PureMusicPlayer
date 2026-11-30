@@ -2,6 +2,7 @@ package com.puremusicplayer.player
 
 import android.content.Context
 import android.content.Intent
+import androidx.core.content.ContextCompat
 import com.puremusicplayer.player.PlayerService
 
 /**
@@ -96,6 +97,6 @@ object PlayerControls {
 
     private fun send(context: Context, action: String, foreground: Boolean = false) {
         val i = Intent(context, PlayerService::class.java).setAction(action)
-        if (foreground) context.startForegroundService(i) else context.startService(i)
+        if (foreground) ContextCompat.startForegroundService(context, i) else context.startService(i)
     }
 }
