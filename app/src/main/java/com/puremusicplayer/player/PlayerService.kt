@@ -295,48 +295,30 @@ class PlayerService : android.app.Service() {
     }
 
     private fun onTrackEnded() {
-        when (PlayerManager.playMode) {
-            PlayMode.REPEAT_ONE -> {
+        val isLastTrack = PlayerManager.currentIndex >= PlayerManager.playlist.size - 1
+        when (
+            TrackCompletionPolicy.action(
+                mode = PlayerManager.playMode,
+                sleepFinishTrack = sleepFinishTrack,
+                isLastTrack = isLastTrack
+            )
+        ) {
+            TrackCompletionAction.STOP -> {
+                // Completion callback means MediaPlayer has already stopped; do not call pause().
+                if (sleepFinishTrack) cancelSleepTimer()
+                PlayerManager.isPlaying.value = false
+                updatePlaybackState()
+                updateNotification()
+            }
+            TrackCompletionAction.REPEAT_CURRENT -> {
                 mediaPlayer.seekTo(0)
                 mediaPlayer.start()
                 PlayerManager.isPlaying.value = true
                 updatePlaybackState()
             }
-            PlayMode.ORDER -> {
-                // 顺序播放：播完最后一首后停止，不循环
-                val last = PlayerManager.currentIndex >= PlayerManager.playlist.size - 1
-                if (last) {
-                    if (sleepFinishTrack) {
-                        sleepFinishTrack = false
-                        cancelSleepTimer()
-                        PlayerManager.sleepRemaining.value = 0
-                    }
-                    PlayerManager.isPlaying.value = false
-                    updatePlaybackState()
-                    updateNotification()
-                } else {
-                    if (sleepFinishTrack) {
-                        sleepFinishTrack = false
-                        cancelSleepTimer()
-                        PlayerManager.sleepRemaining.value = 0
-                        pause()
-                    } else {
-                        resumePosition = 0
-                        playAt(step(true), true)
-                    }
-                }
-            }
-            else -> {
-                // 「播完当前歌曲后停止」：自然结束后暂停
-                if (sleepFinishTrack) {
-                    sleepFinishTrack = false
-                    cancelSleepTimer()
-                    PlayerManager.sleepRemaining.value = 0
-                    pause()
-                } else {
-                    resumePosition = 0   // 下一首从头播放，避免误带续播位置
-                    playAt(step(true), true)
-                }
+            TrackCompletionAction.ADVANCE -> {
+                resumePosition = 0 // 下一首从头播放，避免误带续播位置
+                playAt(step(true), true)
             }
         }
     }
