@@ -108,8 +108,17 @@ class PlayerService : android.app.Service() {
             }
             setOnCompletionListener { onTrackEnded() }
             setOnErrorListener { _, _, _ ->
-                PlayerManager.isPlaying.value = false
-                false
+                // An error moves MediaPlayer into its Error state. Do not forward it as a
+                // normal completion: invalidate the player and require reset() before retry.
+                val transition = PlaybackErrorPolicy.afterError()
+                prepared = transition.prepared
+                PlayerManager.isPlaying.value = transition.isPlaying
+                PlayerManager.progress.value = transition.progressMs
+                PlayerManager.duration.value = transition.durationMs
+                PlayerManager.saveQueue(this@PlayerService)
+                updatePlaybackState()
+                updateNotification()
+                transition.consumeError
             }
         }
 
@@ -132,7 +141,7 @@ class PlayerService : android.app.Service() {
             }
             PlayerControls.ACTION_PAUSE -> pause()
             PlayerControls.ACTION_PLAY_PAUSE -> {
-                if (mediaPlayer.isPlaying) pause()
+                if (prepared && mediaPlayer.isPlaying) pause()
                 else { prepareResumePosition(); playOrResume() }
             }
             PlayerControls.ACTION_NEXT -> { resumePosition = 0; playAt(step(true), true) }
@@ -147,7 +156,9 @@ class PlayerService : android.app.Service() {
             PlayerControls.ACTION_SET_SPEED -> {
                 val speed = intent.getFloatExtra(PlayerControls.EXTRA_SPEED, 1.0f)
                 Prefs.playbackSpeed = speed
-                if (::mediaPlayer.isInitialized && mediaPlayer.isPlaying) applyPlaybackSpeed(mediaPlayer)
+                if (prepared && ::mediaPlayer.isInitialized && mediaPlayer.isPlaying) {
+                    applyPlaybackSpeed(mediaPlayer)
+                }
             }
             PlayerControls.ACTION_SLEEP -> {
                 val min = intent.getIntExtra(PlayerControls.EXTRA_SLEEP_MIN, 0)
@@ -381,7 +392,7 @@ class PlayerService : android.app.Service() {
 
     /** 在约 2 秒内把音量由当前值渐隐到 0，再暂停（避免突兀静音） */
     private fun fadeAndPause() {
-        if (!::mediaPlayer.isInitialized || !mediaPlayer.isPlaying) {
+        if (!::mediaPlayer.isInitialized || !prepared || !mediaPlayer.isPlaying) {
             pause()
             return
         }
@@ -408,7 +419,7 @@ class PlayerService : android.app.Service() {
         noisyReceiver = object : BroadcastReceiver() {
             override fun onReceive(c: Context?, intent: Intent?) {
                 if (intent?.action == AudioManager.ACTION_AUDIO_BECOMING_NOISY) {
-                    if (Prefs.pauseOnUnplug && ::mediaPlayer.isInitialized && mediaPlayer.isPlaying) {
+                    if (Prefs.pauseOnUnplug && prepared && ::mediaPlayer.isInitialized && mediaPlayer.isPlaying) {
                         pause()
                     }
                 }
@@ -564,7 +575,10 @@ class PlayerService : android.app.Service() {
     }
 
     private fun updatePlaybackState() {
-        val state = if (mediaPlayer.isPlaying)
+        // MediaPlayer getters are invalid in Error state. The prepared flag is cleared by
+        // onError before this method is called, so short-circuit without touching the player.
+        val isPlaying = prepared && ::mediaPlayer.isInitialized && mediaPlayer.isPlaying
+        val state = if (isPlaying)
             PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED
         val actions = (
                 PlaybackState.ACTION_PLAY
@@ -574,7 +588,9 @@ class PlayerService : android.app.Service() {
                         or PlaybackState.ACTION_SKIP_TO_PREVIOUS
                         or PlaybackState.ACTION_SEEK_TO
                 ).toLong()
-        val pos = if (::mediaPlayer.isInitialized) mediaPlayer.currentPosition.toLong() else 0L
+        val pos = if (prepared && ::mediaPlayer.isInitialized) {
+            mediaPlayer.currentPosition.toLong()
+        } else 0L
         mediaSession?.setPlaybackState(
             PlaybackState.Builder()
                 .setState(state, pos, 1f)
@@ -686,7 +702,7 @@ class PlayerService : android.app.Service() {
     private fun startProgressLoop() {
         progressRunnable = object : Runnable {
             override fun run() {
-                if (::mediaPlayer.isInitialized && mediaPlayer.isPlaying) {
+                if (::mediaPlayer.isInitialized && prepared && mediaPlayer.isPlaying) {
                     PlayerManager.progress.value = mediaPlayer.currentPosition
                     if (progressTick++ % 2 == 0) updatePlaybackState()
                     // 周期持久化播放进度（约 15s），即便被系统强杀也能恢复到近似位置
