@@ -60,6 +60,8 @@ class PlayerService : android.app.Service() {
     private var sleepEndTime = 0L
     private var sleepFinishTrack = false
     private var sleepRunnable: Runnable? = null
+    private var sleepFadeRunnable: Runnable? = null
+    private val sleepFadeGuard = SleepFadeGuard()
 
     // 耳机/蓝牙拔出自动暂停
     private var noisyReceiver: BroadcastReceiver? = null
@@ -185,6 +187,7 @@ class PlayerService : android.app.Service() {
     override fun onDestroy() {
         progressRunnable?.let { handler.removeCallbacks(it) }
         cancelSleepTimer()
+        cancelSleepFade()
         unregisterNoisyReceiver()
         releaseVisualizer()
         PlayerManager.saveQueue(this)
@@ -195,6 +198,7 @@ class PlayerService : android.app.Service() {
 
     // ---------- 播放控制 ----------
     private fun playAt(index: Int, start: Boolean) {
+        cancelSleepFade()
         val list = PlayerManager.playlist
         if (index !in list.indices) return
 
@@ -280,6 +284,7 @@ class PlayerService : android.app.Service() {
      *  这避免了「失败 CL」中对未准备播放器调用 start() 的崩溃。
      */
     private fun playOrResume() {
+        cancelSleepFade()
         // 无有效曲目时回退到列表首曲
         if (PlayerManager.currentIndex !in PlayerManager.playlist.indices) {
             if (PlayerManager.playlist.isNotEmpty()) PlayerManager.currentIndex = 0
@@ -350,6 +355,7 @@ class PlayerService : android.app.Service() {
 
     // ---------- 睡眠定时器 ----------
     private fun startSleepTimer(minutes: Int, finishTrack: Boolean) {
+        cancelSleepFade()
         cancelSleepTimer()
         if (finishTrack) {
             sleepFinishTrack = true
@@ -392,25 +398,40 @@ class PlayerService : android.app.Service() {
 
     /** 在约 2 秒内把音量由当前值渐隐到 0，再暂停（避免突兀静音） */
     private fun fadeAndPause() {
+        cancelSleepFade()
         if (!::mediaPlayer.isInitialized || !prepared || !mediaPlayer.isPlaying) {
             pause()
             return
         }
+        val token = sleepFadeGuard.begin()
         val steps = 8
         var i = 0
         val runnable = object : Runnable {
             override fun run() {
+                if (!sleepFadeGuard.isCurrent(token)) return
                 i++
                 val v = (1f - i.toFloat() / steps).coerceAtLeast(0f)
                 try { mediaPlayer.setVolume(v, v) } catch (_: Exception) {}
                 if (i < steps) handler.postDelayed(this, 250)
                 else {
+                    sleepFadeRunnable = null
                     try { mediaPlayer.setVolume(1f, 1f) } catch (_: Exception) {}
                     pause()
                 }
             }
         }
+        sleepFadeRunnable = runnable
         handler.post(runnable)
+    }
+
+    /** Cancel a pending sleep fade when playback is resumed, changed, or retimed. */
+    private fun cancelSleepFade() {
+        sleepFadeGuard.cancel()
+        sleepFadeRunnable?.let { handler.removeCallbacks(it) }
+        sleepFadeRunnable = null
+        if (::mediaPlayer.isInitialized && prepared) {
+            try { mediaPlayer.setVolume(1f, 1f) } catch (_: Exception) {}
+        }
     }
 
     // ---------- 耳机/蓝牙拔出自动暂停 ----------
