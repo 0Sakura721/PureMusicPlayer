@@ -10,7 +10,8 @@ internal fun matchesSongQuery(song: Song, query: String): Boolean {
     val normalized = query.trim().lowercase()
     if (normalized.isEmpty()) return true
 
-    val fileName = song.data.substringAfterLast('/').substringBeforeLast('.')
+    val filePath = song.data.ifBlank { song.uri?.lastPathSegment.orEmpty() }
+    val fileName = filePath.substringAfterLast('/').substringBeforeLast('.')
     return song.title.contains(normalized, ignoreCase = true) ||
         song.artist.contains(normalized, ignoreCase = true) ||
         song.album.contains(normalized, ignoreCase = true) ||
