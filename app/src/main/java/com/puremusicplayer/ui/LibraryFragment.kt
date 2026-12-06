@@ -262,9 +262,7 @@ class LibraryFragment : Fragment() {
     }
 
     private fun matchesSong(song: Song, q: String): Boolean =
-        song.title.lowercase().contains(q) ||
-                song.artist.lowercase().contains(q) ||
-                song.album.lowercase().contains(q)
+        matchesSongQuery(song, q)
 
     /** 按当前排序方式对歌曲列表排序（标题/艺术家/专辑 升序，时长降序） */
     private fun sortSongs(list: List<Song>): List<Song> = when (sortMode) {
