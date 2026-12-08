@@ -71,8 +71,10 @@
 检出 → 安装 JDK 17 + Android SDK（API 36）→ Gradle 构建 `assembleDebug` 与 `assembleRelease` → 上传 APK 产物。
 
 获取 APK：进入仓库 **Actions → 最近一次 Build APK 运行 → 右侧 Artifacts `puremusic-apks`** 下载。
-- **`app-release.apk`**（推荐）：R8 混淆 + 资源压缩，仅 **2.1 MB**，已签名，**可直接安装**。
-- `app-debug.apk`：默认 debug keystore 签名，可直接安装测试，但未经优化，安装后体积较大。
+- **`app-release.apk`**：R8 混淆 + 资源压缩，仅 **2.1 MB**；当前由 Android SDK 的默认 Debug Keystore 签名，可用于预览/测试安装。
+- `app-debug.apk`：同样使用默认 Debug Keystore 签名，未经优化，安装后体积较大。
+
+> **签名说明：** 当前仓库尚未配置私有生产签名密钥。`app-release.apk` 虽然是 Release 构建且可安装，但使用的是公开通用的 Android Debug Keystore，并非开发者专属生产签名；不应视为正式生产发行包。正式发布前需由维护者在受保护的 CI Secrets 中配置自己的生产签名，并验证签名身份与升级兼容性。
 
 ### 权限说明
 - 读取音频：Android 13+ 为 `READ_MEDIA_AUDIO`，低版本为 `READ_EXTERNAL_STORAGE`（应用内动态申请）
