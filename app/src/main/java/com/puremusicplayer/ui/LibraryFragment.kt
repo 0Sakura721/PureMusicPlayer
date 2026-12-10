@@ -203,8 +203,9 @@ class LibraryFragment : Fragment() {
         val q = query.lowercase()
 
         val filteredSongs = if (q.isEmpty()) allSongs else allSongs.filter { matchesSong(it, q) }
-        val filteredAlbums = if (q.isEmpty()) albums else albums.filter { it.title.lowercase().contains(q) }
-        val filteredArtists = if (q.isEmpty()) artists else artists.filter { it.title.lowercase().contains(q) }
+        // 分组页也检查组内歌曲的标题、艺人、专辑和文件名，避免只能按分组名称搜索。
+        val filteredAlbums = if (q.isEmpty()) albums else albums.filter { matchesMusicGroup(it, q) }
+        val filteredArtists = if (q.isEmpty()) artists else artists.filter { matchesMusicGroup(it, q) }
         val filteredFavs = if (q.isEmpty()) favoritesList else favoritesList.filter { matchesSong(it, q) }
 
         val shownSongs = sortSongs(filteredSongs)
