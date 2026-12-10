@@ -17,3 +17,14 @@ internal fun matchesSongQuery(song: Song, query: String): Boolean {
         song.album.contains(normalized, ignoreCase = true) ||
         fileName.contains(normalized, ignoreCase = true)
 }
+
+/**
+ * Matches a group by its display title or by any song it contains.
+ * A matching group keeps its full track list when opened, as users browse albums/artists.
+ */
+internal fun matchesMusicGroup(group: MusicGroup, query: String): Boolean {
+    val normalized = query.trim()
+    if (normalized.isEmpty()) return true
+    return group.title.contains(normalized, ignoreCase = true) ||
+        group.songs.any { matchesSongQuery(it, normalized) }
+}

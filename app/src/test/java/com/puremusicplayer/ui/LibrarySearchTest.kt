@@ -36,4 +36,16 @@ class LibrarySearchTest {
         assertFalse(matchesSongQuery(song, "classical"))
         assertTrue(matchesSongQuery(song, "  "))
     }
+
+    @Test
+    fun matchesAlbumAndArtistGroupsByContainedSongMetadata() {
+        val album = MusicGroup("Various Tracks", "Aster", null, listOf(song))
+        val artist = MusicGroup("Various Artists", "1 首", null, listOf(song))
+
+        assertTrue(matchesMusicGroup(album, "neon"))
+        assertTrue(matchesMusicGroup(artist, "night drive"))
+        assertTrue(matchesMusicGroup(album, "Various"))
+        assertFalse(matchesMusicGroup(album, "classical"))
+        assertTrue(matchesMusicGroup(album, "  "))
+    }
 }
