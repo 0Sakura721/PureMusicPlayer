@@ -35,7 +35,7 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 
-      # 确保 debug keystore 存在（release 也用同一把 key 签名，免去手动签名步骤）
+      # Ensure the debug keystore exists (release currently uses the same key).
       - name: Ensure debug keystore
         run: |
           KS="$HOME/.android/debug.keystore"
@@ -50,8 +50,8 @@ jobs:
               -noprompt
           fi
 
-      - name: Run unit tests and build APKs (debug + release)
-        run: ./gradlew testDebugUnitTest assembleDebug assembleRelease --stacktrace
+      - name: Run unit tests, lint, and build APKs (debug + release)
+        run: ./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease --stacktrace
 
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v7
