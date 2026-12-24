@@ -53,6 +53,18 @@ jobs:
       - name: Run unit tests, Android lint, and build APKs (debug + release)
         run: ./gradlew testDebugUnitTest lintDebug assembleDebug assembleRelease --stacktrace
 
+      # Preserve the full lint diagnostics even when lint makes the Gradle step fail.
+      - name: Upload Android Lint reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-lint-reports
+          path: |
+            app/build/reports/lint-results-debug.html
+            app/build/reports/lint-results-debug.xml
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v7
         with:
