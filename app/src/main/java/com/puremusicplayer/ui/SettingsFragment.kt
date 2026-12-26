@@ -10,6 +10,7 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.documentfile.provider.DocumentFile
@@ -55,15 +56,30 @@ class SettingsFragment : Fragment() {
         if (uri == null) return@registerForActivityResult
         val ctx = context ?: return@registerForActivityResult
         try {
+            // OpenDocumentTree grants a persistable read permission. Pass only the
+            // READ/WRITE access bits accepted by takePersistableUriPermission();
+            // PREFIX and PERSISTABLE are grant metadata, not access modes.
             ctx.contentResolver.takePersistableUriPermission(
                 uri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
             )
             val name = DocumentFile.fromTreeUri(ctx, uri)?.name ?: uri.lastPathSegment ?: "Music"
             Prefs.musicTreeUri = uri.toString()
             Prefs.musicDirName = name
             updateDirChip()
-        } catch (_: Exception) { }
+        } catch (_: SecurityException) {
+            Toast.makeText(
+                ctx,
+                "无法保存此音乐目录的访问权限，请重新选择目录。",
+                Toast.LENGTH_LONG
+            ).show()
+        } catch (_: IllegalArgumentException) {
+            Toast.makeText(
+                ctx,
+                "所选目录不支持持久访问，请重新选择目录。",
+                Toast.LENGTH_LONG
+            ).show()
+        }
     }
 
     override fun onCreateView(
