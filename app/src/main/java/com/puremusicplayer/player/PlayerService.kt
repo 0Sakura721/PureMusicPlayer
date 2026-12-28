@@ -255,7 +255,12 @@ class PlayerService : android.app.Service() {
         // 若非「通知栏常驻」，暂停后移除前台通知以减少干扰
         if (!Prefs.persistentNotification) {
             try {
-                stopForeground(STOP_FOREGROUND_REMOVE)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                } else {
+                    @Suppress("DEPRECATION")
+                    stopForeground(true)
+                }
                 foregroundStarted = false
             } catch (_: Exception) {}
         } else {
